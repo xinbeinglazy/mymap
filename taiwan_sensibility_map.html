@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣感性地圖 ｜ 漫遊廟宇、古蹟、老街、夜市與人間煙火 (Taiwan Sensibility Map)</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        terracotta: {
+                            50: '#fdf8f6',
+                            100: '#f2e8e5',
+                            500: '#c2593f', // 台灣紅磚朱紅
+                            600: '#a8462e',
+                            700: '#8c3520',
+                        },
+                        vintageteal: {
+                            500: '#2e7d72', // 懷舊花磚青綠
+                            600: '#23635a',
+                        },
+                        amberwood: {
+                            500: '#d97706', // 廟宇老檜木金
+                            600: '#b45309',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'Inter', 'sans-serif'],
+                        serif: ['Noto Serif TC', 'Georgia', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        .leaflet-popup-content-wrapper {
+            padding: 0;
+            border-radius: 1.25rem;
+            overflow: hidden;
+            box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.25);
+        }
+        .leaflet-popup-content {
+            margin: 0;
+            width: 280px !important;
+        }
+        .retro-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            color: white;
+            box-shadow: 0 4px 12px rgba(194, 89, 63, 0.4);
+            border: 2px solid #ffffff;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .retro-pin:hover {
+            transform: scale(1.25) translateY(-2px);
+        }
+        .font-serif-tc {
+            font-family: 'Noto Serif TC', Georgia, serif;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes subtlePulse {
+            0%, 100% { opacity: 0.8; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.08); }
+        }
+        .ambient-pulse {
+            animation: subtlePulse 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 dark:bg-stone-900 text-stone-800 dark:text-stone-100 h-full flex flex-col font-sans transition-colors duration-300">
+
+    <header class="bg-stone-50/90 dark:bg-stone-800/90 border-b border-stone-200 dark:border-stone-700/80 sticky top-0 z-30 backdrop-blur-md shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="resetFilters()">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-terracotta-500 to-amberwood-500 flex items-center justify-center text-white shadow-md shadow-terracotta-500/30">
+                    <i class="fa-solid fa-torii-gate text-lg"></i>
+                </div>
+                <div>
+                    <h1 id="i18n-appTitle" class="text-lg font-bold font-serif-tc tracking-wide bg-gradient-to-r from-terracotta-600 via-amberwood-600 to-vintageteal-500 bg-clip-text text-transparent leading-tight">
+                        台灣感性地圖
+                    </h1>
+                    <p id="i18n-subTitle" class="text-[10px] text-stone-500 dark:text-stone-400 hidden sm:block tracking-wider">
+                        廟宇 ‧ 古蹟 ‧ 老街 ‧ 煙火氣小吃
+                    </p>
+                </div>
+            </div>
+
+            <!-- Search Input -->
+            <div class="flex-1 max-w-sm hidden md:block">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+                    <input type="text" id="searchInput" placeholder="搜尋香火廟宇、老街小吃、新竹苗栗景點..." 
+                           class="w-full pl-9 pr-4 py-2 bg-stone-200/60 dark:bg-stone-700/60 rounded-full text-xs border-0 focus:ring-2 focus:ring-terracotta-500 transition-all outline-none">
+                </div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Language Toggle Button -->
+                <button id="langToggleBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amberwood-500/10 hover:bg-amberwood-500/20 text-amberwood-600 dark:text-amber-400 text-xs font-bold transition-all border border-amberwood-500/30" title="Switch Language / 切換語言">
+                    <i class="fa-solid fa-globe text-xs"></i>
+                    <span id="langLabel">EN</span>
+                </button>
+
+                <!-- Ambient Audio Player Toggle -->
+                <div class="relative">
+                    <button id="ambientSoundBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-200/70 dark:bg-stone-700/70 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 text-xs font-medium transition-all" title="情境音效">
+                        <i id="ambientIcon" class="fa-solid fa-volume-xmark text-stone-400"></i>
+                        <span class="hidden md:inline text-[11px]" id="ambientLabel">感性情境音</span>
+                    </button>
+
+                    <!-- Audio Control Popover Menu -->
+                    <div id="audioMenu" class="hidden absolute right-0 mt-2 w-64 bg-stone-50 dark:bg-stone-800 rounded-2xl shadow-2xl p-3.5 border border-stone-200 dark:border-stone-700 z-50 space-y-3">
+                        <div class="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-200">
+                            <span id="i18n-audioTitle"><i class="fa-solid fa-headphones text-terracotta-500 mr-1"></i> 感性情境音效設定</span>
+                            <button id="closeAudioMenuBtn" class="text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        
+                        <div class="space-y-1">
+                            <span id="i18n-audioSelectLabel" class="text-[10px] text-stone-400 block">聲音意象選擇：</span>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button data-sound="bell" class="sound-mode-btn py-1.5 text-[11px] font-medium rounded-lg bg-terracotta-500 text-white flex flex-col items-center gap-0.5">
+                                    <i class="fa-solid fa-gopuram"></i> <span id="i18n-soundBell">廟宇梵鐘</span>
+                                </button>
+                                <button data-sound="rain" class="sound-mode-btn py-1.5 text-[11px] font-medium rounded-lg bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 flex flex-col items-center gap-0.5">
+                                    <i class="fa-solid fa-cloud-rain"></i> <span id="i18n-soundRain">舊街細雨</span>
+                                </button>
+                                <button data-sound="wind" class="sound-mode-btn py-1.5 text-[11px] font-medium rounded-lg bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 flex flex-col items-center gap-0.5">
+                                    <i class="fa-solid fa-wind"></i> <span id="i18n-soundWind">巷弄微風</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] text-stone-400">
+                                <span id="i18n-volumeLabel">音量大小</span>
+                                <span id="volumeValText">50%</span>
+                            </div>
+                            <input type="range" id="volumeSlider" min="0" max="100" value="50" class="w-full accent-terracotta-500 h-1.5 bg-stone-200 dark:bg-stone-700 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div class="pt-1 flex gap-2">
+                            <button id="testChimeBtn" class="flex-1 py-1.5 bg-amberwood-500 hover:bg-amberwood-600 text-white rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 shadow-sm">
+                                <i class="fa-solid fa-bell"></i> <span id="i18n-testChime">試聽敲鐘</span>
+                            </button>
+                            <button id="toggleAudioPlayBtn" class="flex-1 py-1.5 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 shadow-sm">
+                                <i id="audioPlayIcon" class="fa-solid fa-play"></i> <span id="audioPlayText">開啟播放</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily Inspiration Draw (感性抽籤) -->
+                <button id="drawBtn" class="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-amberwood-500 to-terracotta-500 hover:opacity-95 text-white rounded-full font-medium text-xs shadow-md shadow-amberwood-500/20 active:scale-95 transition-all">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span id="i18n-drawBtn" class="hidden sm:inline">感性靈感籤</span>
+                </button>
+
+                <!-- Itinerary Drawer Toggle -->
+                <button id="itineraryBtn" class="relative p-2 rounded-full hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition-colors" title="漫遊清單">
+                    <i class="fa-solid fa-bookmark text-base text-terracotta-500"></i>
+                    <span id="itineraryBadge" class="absolute -top-1 -right-1 bg-terracotta-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center border-2 border-white dark:border-stone-800">0</span>
+                </button>
+
+                <!-- Dark / Light Theme Toggle -->
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 transition-colors" title="切換模式">
+                    <i class="fa-solid fa-moon text-base dark:hidden"></i>
+                    <i class="fa-solid fa-sun text-base hidden dark:block text-amber-400"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Search Bar -->
+        <div class="px-4 pb-2.5 md:hidden">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+                <input type="text" id="mobileSearchInput" placeholder="搜尋廟宇、老街、新竹苗栗古蹟..." 
+                       class="w-full pl-8 pr-4 py-1.5 bg-stone-200/70 dark:bg-stone-700/60 rounded-full text-xs border-0 focus:ring-2 focus:ring-terracotta-500 outline-none">
+            </div>
+        </div>
+    </header>
+
+    <div class="bg-stone-50/70 dark:bg-stone-800/50 border-b border-stone-200/80 dark:border-stone-700/50 px-4 py-2 backdrop-blur-sm z-20">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+            
+            <!-- Region Filter Pills -->
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+                <span id="i18n-regionLabel" class="text-xs font-semibold text-stone-400 mr-1 whitespace-nowrap">地區:</span>
+                <button data-region="all" id="i18n-regionAll" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-terracotta-500 text-white shadow-sm transition-all whitespace-nowrap">全台灣</button>
+                <button data-region="north" id="i18n-regionNorth" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-200/80 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 transition-all whitespace-nowrap">北部</button>
+                <button data-region="central" id="i18n-regionCentral" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-200/80 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 transition-all whitespace-nowrap">中部</button>
+                <button data-region="south" id="i18n-regionSouth" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-200/80 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 transition-all whitespace-nowrap">南部</button>
+                <button data-region="east" id="i18n-regionEast" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-200/80 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 transition-all whitespace-nowrap">東部</button>
+                <button data-region="islands" id="i18n-regionIslands" class="region-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-200/80 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 transition-all whitespace-nowrap">離島</button>
+            </div>
+
+            <!-- Emotional Category Select & View Switcher -->
+            <div class="flex items-center justify-between md:justify-end gap-2">
+                <!-- Category Dropdown -->
+                <div class="relative flex-1 md:flex-none">
+                    <select id="categorySelect" class="w-full md:w-48 appearance-none bg-stone-200/80 dark:bg-stone-700 text-stone-700 dark:text-stone-200 text-xs rounded-xl px-3 py-1.5 pr-7 border-0 focus:ring-2 focus:ring-terracotta-500 cursor-pointer font-medium">
+                        <option value="all" id="i18n-catAll">全感性主題</option>
+                        <option value="temple" id="i18n-catTemple">⛩️ 廟宇信仰與歲月</option>
+                        <option value="food" id="i18n-catFood">🍜 煙火氣與熱騰美食</option>
+                        <option value="street" id="i18n-catStreet">🏮 舊時光老街巷弄</option>
+                        <option value="retro" id="i18n-catRetro">📻 懷舊老宅與歷史</option>
+                    </select>
+                    <i class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 pointer-events-none"></i>
+                </div>
+
+                <!-- View Switcher -->
+                <div class="flex items-center bg-stone-200/80 dark:bg-stone-700 p-1 rounded-xl">
+                    <button id="mapViewBtn" class="view-btn px-3 py-1 rounded-lg text-xs font-medium bg-white dark:bg-stone-600 text-terracotta-600 dark:text-terracotta-400 shadow-sm transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-map-location-dot"></i> <span id="i18n-viewMap">地圖</span>
+                    </button>
+                    <button id="gridViewBtn" class="view-btn px-3 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-box-archive"></i> <span id="i18n-viewGrid">故事卡片</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <main class="flex-1 relative overflow-hidden flex flex-col md:flex-row">
+
+        <!-- Leaflet Map Container -->
+        <div id="mapContainer" class="w-full h-full flex-1 relative z-10 transition-all">
+            <div id="map" class="w-full h-full min-h-[420px]"></div>
+            
+            <!-- Floating Map Legend -->
+            <div class="absolute bottom-6 left-4 z-[400] bg-white/90 dark:bg-stone-800/90 backdrop-blur-md px-3.5 py-2.5 rounded-2xl shadow-lg border border-stone-200/60 dark:border-stone-700/60 hidden sm:block">
+                <div id="i18n-legendTitle" class="text-[11px] font-bold font-serif-tc text-stone-500 dark:text-stone-400 mb-1.5">感性意象圖例</div>
+                <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-gopuram text-terracotta-500"></i> <span id="i18n-legendTemple">廟宇信仰</span></span>
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-bowl-food text-amberwood-500"></i> <span id="i18n-legendFood">煙火小吃</span></span>
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-archway text-vintageteal-500"></i> <span id="i18n-legendStreet">時光老街</span></span>
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-radio text-purple-600"></i> <span id="i18n-legendRetro">懷舊古蹟</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Story Cards Grid Container -->
+        <div id="gridContainer" class="w-full h-full flex-1 overflow-y-auto p-4 sm:p-6 hidden bg-stone-100 dark:bg-stone-900">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xs font-medium text-stone-500 dark:text-stone-400">
+                        <span id="i18n-foundSpots">共尋得</span> <span id="spotCount" class="text-terracotta-500 font-bold text-sm">0</span> <span id="i18n-spotsCountUnit">處感性記憶點</span>
+                    </h2>
+                </div>
+                <!-- Spot Cards Grid -->
+                <div id="spotsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    <!-- Cards dynamically populated -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="itineraryDrawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-stone-50 dark:bg-stone-800 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+        <!-- Header -->
+        <div class="p-4 border-b border-stone-200 dark:border-stone-700 flex items-center justify-between bg-stone-100/70 dark:bg-stone-800">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 bg-terracotta-500 text-white rounded-xl flex items-center justify-center shadow-md">
+                    <i class="fa-solid fa-compass text-base"></i>
+                </div>
+                <div>
+                    <h3 id="i18n-drawerTitle" class="font-bold font-serif-tc text-stone-800 dark:text-white">我的漫遊地圖集</h3>
+                    <p id="i18n-drawerSub" class="text-[11px] text-stone-400">典藏心之所向的台灣角落</p>
+                </div>
+            </div>
+            <button id="closeItineraryBtn" class="p-2 rounded-full hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-500">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Route Toggle -->
+        <div class="px-4 py-2.5 bg-stone-200/50 dark:bg-stone-700/40 border-b border-stone-200 dark:border-stone-700 flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-600 dark:text-stone-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-route text-terracotta-500"></i> <span id="i18n-routeToggle">地圖連線足跡</span>
+            </span>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="showRouteToggle" class="sr-only peer" checked>
+                <div class="w-9 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-stone-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-terracotta-500"></div>
+            </label>
+        </div>
+
+        <!-- Items List -->
+        <div id="itineraryList" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- Dynamic itinerary items -->
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="p-4 border-t border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 space-y-2">
+            <div class="flex items-center justify-between text-xs text-stone-500 mb-1">
+                <span><span id="i18n-drawerTotalLabel">收藏地點：</span><strong id="itineraryTotal" class="text-stone-800 dark:text-white">0</strong></span>
+                <button id="clearItineraryBtn" class="text-rose-500 hover:underline text-xs"><span id="i18n-clearList">清空清單</span></button>
+            </div>
+            <button id="exportItineraryBtn" class="w-full py-2.5 bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium rounded-xl text-xs shadow-lg shadow-terracotta-500/20 transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-share-nodes"></i> <span id="i18n-exportBtn">複製/匯出漫遊行程文字</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Spot Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
+        <div id="modalContent" class="bg-stone-50 dark:bg-stone-800 w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 max-h-[90vh] flex flex-col border border-stone-200/50 dark:border-stone-700/50">
+            <!-- Image & Title Banner -->
+            <div class="relative h-60 sm:h-72 w-full bg-stone-300 shrink-0">
+                <img id="modalImg" src="" alt="" class="w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/30 to-transparent"></div>
+                
+                <button id="closeModalBtn" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-stone-900/50 hover:bg-stone-900/80 text-white flex items-center justify-center backdrop-blur-md transition-all">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+                <div class="absolute bottom-4 left-5 right-5 text-white">
+                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                        <span id="modalCategoryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-terracotta-500/90 backdrop-blur-sm">主題</span>
+                        <span id="modalRegionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 backdrop-blur-sm">縣市</span>
+                        <span id="modalSoundscapeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amberwood-500/90 backdrop-blur-sm flex items-center gap-1">
+                            <i class="fa-solid fa-headphones"></i> <span id="modalSoundscapeText">聲音氣息</span>
+                        </span>
+                    </div>
+                    <h2 id="modalTitle" class="text-2xl sm:text-3xl font-bold font-serif-tc tracking-wide">景點名稱</h2>
+                </div>
+            </div>
+
+            <!-- Modal Content Body -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+                <!-- Poetic Quote Banner -->
+                <div class="p-3.5 bg-amberwood-500/10 border-l-4 border-amberwood-500 rounded-r-xl">
+                    <p id="modalQuote" class="text-stone-700 dark:text-stone-200 font-serif-tc text-sm italic leading-relaxed">
+                        「故事語錄...」
+                    </p>
+                </div>
+
+                <!-- Description -->
+                <p id="modalDescription" class="text-stone-600 dark:text-stone-300 text-xs sm:text-sm leading-relaxed">
+                    詳細故事與文化背景...
+                </p>
+
+                <!-- Information Grid -->
+                <div class="grid grid-cols-2 gap-3 p-3.5 bg-stone-200/60 dark:bg-stone-700/40 rounded-xl text-xs">
+                    <div>
+                        <span class="text-stone-400 block mb-0.5"><i class="fa-regular fa-clock mr-1"></i> <span id="i18n-modalHoursLabel">開放時節</span></span>
+                        <strong id="modalHours" class="text-stone-700 dark:text-stone-200 font-medium">全天開放</strong>
+                    </div>
+                    <div>
+                        <span class="text-stone-400 block mb-0.5"><i class="fa-solid fa-location-dot mr-1"></i> <span id="i18n-modalAddressLabel">靜謐角落</span></span>
+                        <strong id="modalAddress" class="text-stone-700 dark:text-stone-200 font-medium">地址資訊</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="p-4 border-t border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 flex items-center justify-between gap-2.5">
+                <button id="modalItineraryBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs sm:text-sm font-medium transition-all shadow-md shadow-terracotta-500/20 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i> <span id="modalItineraryText">收錄進地圖集</span>
+                </button>
+                <a id="modalNavBtn" href="#" target="_blank" class="py-2.5 px-4 rounded-xl bg-vintageteal-500 hover:bg-vintageteal-600 text-white text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-diamond-turn-right"></i> <span id="i18n-modalNavBtn">導航指引</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Random Sensibility Fortune Modal (感性靈感籤) -->
+    <div id="fortuneModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-stone-50 dark:bg-stone-800 w-full max-w-md rounded-2xl shadow-2xl p-6 border-2 border-terracotta-500 text-center space-y-4 transform scale-95 transition-transform duration-300" id="fortuneContent">
+            <div class="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-amberwood-500 to-terracotta-500 flex items-center justify-center text-white text-2xl shadow-lg">
+                <i class="fa-solid fa-scroll"></i>
+            </div>
+            <div>
+                <span id="i18n-fortuneTitle" class="text-xs font-bold text-terracotta-500 tracking-widest uppercase block mb-1">今日台灣感性靈感</span>
+                <h3 id="fortuneSpotTitle" class="text-xl font-bold font-serif-tc text-stone-800 dark:text-white">景點名稱</h3>
+            </div>
+            <div class="p-4 bg-stone-200/60 dark:bg-stone-700/50 rounded-xl">
+                <p id="fortuneQuote" class="text-stone-700 dark:text-stone-200 font-serif-tc text-xs sm:text-sm italic leading-relaxed">
+                    「抽籤內容...」
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <button id="closeFortuneBtn" class="flex-1 py-2 bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 text-stone-700 dark:text-stone-200 rounded-xl text-xs font-medium">
+                    <span id="i18n-fortuneClose">關閉</span>
+                </button>
+                <button id="goFortuneSpotBtn" class="flex-1 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl text-xs font-medium">
+                    <span id="i18n-fortuneGo">前往查看景點</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-stone-900/90 text-white text-xs px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 border border-stone-700">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-terracotta-400 text-base"></i>
+        <span id="toastMsg">提示訊息</span>
+    </div>
+
+    <script>
+        const i18n = {
+            zh: {
+                appTitle: "台灣感性地圖",
+                subTitle: "廟宇 ‧ 古蹟 ‧ 老街 ‧ 煙火氣小吃",
+                searchPlaceholder: "搜尋香火廟宇、老街小吃、新竹苗栗景點...",
+                ambientLabel: "感性情境音",
+                drawBtn: "感性靈感籤",
+                regionLabel: "地區:",
+                regionAll: "全台灣",
+                regionNorth: "北部",
+                regionCentral: "中部",
+                regionSouth: "南部",
+                regionEast: "東部",
+                regionIslands: "離島",
+                catAll: "全感性主題",
+                catTemple: "⛩️ 廟宇信仰與歲月",
+                catFood: "🍜 煙火氣與熱騰美食",
+                catStreet: "🏮 舊時光老街巷弄",
+                catRetro: "📻 懷舊老宅與歷史",
+                viewMap: "地圖",
+                viewGrid: "故事卡片",
+                legendTitle: "感性意象圖例",
+                legendTemple: "廟宇信仰",
+                legendFood: "煙火小吃",
+                legendStreet: "時光老街",
+                legendRetro: "懷舊古蹟",
+                foundSpots: "共尋得",
+                spotsCountUnit: "處感性記憶點",
+                drawerTitle: "我的漫遊地圖集",
+                drawerSub: "典藏心之所向的台灣角落",
+                routeToggle: "地圖連線足跡",
+                drawerTotalLabel: "收藏地點：",
+                clearList: "清空清單",
+                exportBtn: "複製/匯出漫遊行程文字",
+                modalHoursLabel: "開放時節",
+                modalAddressLabel: "靜謐角落",
+                modalCollectBtn: "收錄進地圖集",
+                modalCollectedBtn: "已收錄進地圖集",
+                modalNavBtn: "導航指引",
+                fortuneTitle: "今日台灣靈感籤",
+                fortuneClose: "關閉",
+                fortuneGo: "前往查看景點",
+                audioTitle: "感性情境音效設定",
+                audioSelectLabel: "聲音意象選擇：",
+                soundBell: "廟宇梵鐘",
+                soundRain: "舊街細雨",
+                soundWind: "巷弄微風",
+                volumeLabel: "音量大小",
+                testChime: "試聽敲鐘",
+                audioPlayStart: "開啟播放",
+                audioPlayPause: "暫停播放",
+                toastAdded: "已收錄至漫遊地圖集",
+                toastRemoved: "已從漫遊地圖集中移除",
+                toastCleared: "已清空漫遊清單",
+                toastCopied: "📋 行程路線已成功複製到剪貼簿！",
+                toastAudioOn: "已開啟感性情境音效",
+                toastAudioOff: "已關閉感性情境音效",
+                exploreStory: "深入感性故事",
+                readStory: "品味故事",
+                collect: "收錄",
+                collected: "已收錄",
+                emptySpots: "未尋得相關的感性角落，換個關鍵字搜尋看看吧。",
+                emptyDrawer: "尚未收錄任何感性角落，點擊景點卡片上的「收錄」即可在此排列漫遊路徑。"
+            },
+            en: {
+                appTitle: "Taiwan Sensibility Map",
+                subTitle: "Temples ‧ Historic Sites ‧ Old Streets ‧ Local Food",
+                searchPlaceholder: "Search temples, old streets, Hsinchu & Miaoli...",
+                ambientLabel: "Ambient Sound",
+                drawBtn: "Sensibility Fortune",
+                regionLabel: "Region:",
+                regionAll: "All Taiwan",
+                regionNorth: "North",
+                regionCentral: "Central",
+                regionSouth: "South",
+                regionEast: "East",
+                regionIslands: "Islands",
+                catAll: "All Themes",
+                catTemple: "⛩️ Temple Faith & Heritage",
+                catFood: "🍜 Sizzling Street Eats",
+                catStreet: "🏮 Nostalgic Old Streets",
+                catRetro: "📻 Historic Sites & Retro",
+                viewMap: "Map View",
+                viewGrid: "Story Cards",
+                legendTitle: "Sensibility Map Legend",
+                legendTemple: "Temples",
+                legendFood: "Local Eats",
+                legendStreet: "Old Streets",
+                legendRetro: "Historic Sites",
+                foundSpots: "Found",
+                spotsCountUnit: "emotional spots in Taiwan",
+                drawerTitle: "My Wanderlust Collection",
+                drawerSub: "Curated memorable spots across Taiwan",
+                routeToggle: "Connect Spots Path",
+                drawerTotalLabel: "Saved Spots: ",
+                clearList: "Clear List",
+                exportBtn: "Export / Copy Itinerary Text",
+                modalHoursLabel: "Opening Hours",
+                modalAddressLabel: "Spot Address",
+                modalCollectBtn: "Add to Collection",
+                modalCollectedBtn: "In Collection",
+                modalNavBtn: "Google Maps Nav",
+                fortuneTitle: "Daily Sensibility Inspiration",
+                fortuneClose: "Close",
+                fortuneGo: "Explore Spot",
+                audioTitle: "Ambient Soundscape Settings",
+                audioSelectLabel: "Select Mood:",
+                soundBell: "Temple Bell",
+                soundRain: "Old Street Rain",
+                soundWind: "Alley Wind",
+                volumeLabel: "Volume",
+                testChime: "Test Chime",
+                audioPlayStart: "Play Soundscape",
+                audioPlayPause: "Pause Soundscape",
+                toastAdded: "Added to Wanderlust Collection",
+                toastRemoved: "Removed from Wanderlust Collection",
+                toastCleared: "Wanderlust Collection cleared",
+                toastCopied: "📋 Itinerary copied to clipboard!",
+                toastAudioOn: "Ambient soundscape enabled",
+                toastAudioOff: "Ambient soundscape disabled",
+                exploreStory: "Explore Story",
+                readStory: "Story",
+                collect: "Save",
+                collected: "Saved",
+                emptySpots: "No emotional spots found. Try searching with other keywords.",
+                emptyDrawer: "No spots saved yet. Click 'Save' on any spot card to arrange your itinerary path."
+            }
+        };
+
+        const spotsData = [
+            // Hsinchu Spots (新竹)
+            {
+                id: 'hsinchu_chenghuang',
+                name: '新竹都城隍廟',
+                nameEn: 'Hsinchu City God Temple',
+                region: 'north',
+                city: '新竹市北區',
+                cityEn: 'Hsinchu City (North Dist.)',
+                category: 'temple',
+                lat: 24.8049,
+                lng: 120.9659,
+                img: 'https://images.unsplash.com/photo-1541093418292-7692225a0728?auto=format&fit=crop&w=800&q=80',
+                quote: '「二百餘年威靈赫奕，廟口熱氣騰騰的米粉與貢丸香，是新竹最接地氣的歲月溫情。」',
+                quoteEn: '"Over two centuries of solemn heritage, with steaming rice noodles and savory meatballs at the temple plaza."',
+                desc: '建於清乾隆13年（1748年），為全台官位最高的城隍廟。廟宇木雕與石雕匠心獨具，廟前廣場匯聚了新竹最具代表性的米粉、肉圓、貢丸湯與潤餅，香火與人間煙火氣交織成深厚的城鄉記憶。',
+                descEn: 'Established in 1748, this historic temple holds the highest status among City God temples in Taiwan. The surrounding vibrant market serves famous Hsinchu rice noodles and savory meatballs.',
+                hours: '06:00 - 22:00',
+                hoursEn: '06:00 - 22:00 Daily',
+                address: '新竹市北區中山路75號',
+                addressEn: 'No. 75, Zhongshan Rd., North Dist., Hsinchu City',
+                soundscape: '🍜 貢丸湯滾沸與香客祈福聲'
+            },
+            {
+                id: 'beipu_oldstreet',
+                name: '北埔老街與金廣福公館',
+                nameEn: 'Beipu Old Street & Jin Guang Fu Mansion',
+                region: 'north',
+                city: '新竹縣北埔鄉',
+                cityEn: 'Hsinchu County (Beipu)',
+                category: 'street',
+                lat: 24.7001,
+                lng: 121.0573,
+                img: 'https://images.unsplash.com/photo-1571474004502-c1def214ac6d?auto=format&fit=crop&w=800&q=80',
+                quote: '「紅磚石板小巷裡，客家擂茶甘醇餘香，金廣福公館靜靜訴說十九世紀墾拓歲月。」',
+                quoteEn: '"Cobblestone alleys conceal Hakka courtyards where rich pounded tea floats past 19th-century pioneers\' mansions."',
+                desc: '北埔老街擁有全台灣古蹟密度極高的老街區，國定古蹟「金廣福公館」是清代客家閩南合資墾拓的大隘隘墾總部。蜿蜒的石板巷弄裡，飄散著濃郁的客家擂茶、柿餅香與舊時代的質樸情調。',
+                descEn: 'Beipu Old Street features one of Taiwan\'s highest densities of historic monuments. The Jin Guang Fu Mansion stands as a national monument surrounded by traditional Hakka pounded tea and dried persimmons.',
+                hours: '全天開放 (店家 09:30 - 18:00)',
+                hoursEn: 'Open 24 hrs (Shops: 09:30 - 18:00)',
+                address: '新竹縣北埔鄉北埔街與中正路',
+                addressEn: 'Beipu St. & Zhongzheng Rd., Beipu Township, Hsinchu County',
+                soundscape: '🍵 擂茶缽研磨與客家古厝風聲'
+            },
+
+            // Miaoli Spots (苗栗)
+            {
+                id: 'sanyi_longteng',
+                name: '三義龍騰斷橋與勝興車站',
+                nameEn: 'Longteng Bridge & Shengxing Station',
+                region: 'central',
+                city: '苗栗縣三義鄉',
+                cityEn: 'Miaoli County (Sanyi)',
+                category: 'retro',
+                lat: 24.3881,
+                lng: 120.7816,
+                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
+                quote: '「糯米紅磚斷橋聳立山林蒼翠間，舊山線鐵道歲月，寄託著樟木與復古山城的悠遠情懷。」',
+                quoteEn: '"Red-brick arch ruins amid lush green valleys preserve the nostalgic railway romance of Sanyi hill town."',
+                desc: '建於1907年的龍騰斷橋（魚藤坪斷橋），以紅磚與糯米漿築成，經歷大地震後留下宛如藝術品般的斷臂拱橋遺跡。搭配全台縱貫鐵路最高點的木造「勝興車站」，交織出山城苗栗最具詩意的鐵道古蹟巡禮。',
+                descEn: 'Built in 1907 with red brick and sticky rice mortar, Longteng Bridge stands as a dramatic brick arch ruin alongside Shengxing Station, Taiwan\'s highest wooden railway station.',
+                hours: '全天開放',
+                hoursEn: 'Open 24 Hours',
+                address: '苗栗縣三義鄉龍騰村',
+                addressEn: 'Longteng Village, Sanyi Township, Miaoli County',
+                soundscape: '🚂 舊山線鐵路風吟與樟木香'
+            },
+            {
+                id: 'nanzhuang_oldstreet',
+                name: '南庄老街與桂花巷',
+                nameEn: 'Nanzhuang Old Street & Osmanthus Alley',
+                region: 'central',
+                city: '苗栗縣南庄鄉',
+                cityEn: 'Miaoli County (Nanzhuang)',
+                category: 'street',
+                lat: 24.5997,
+                lng: 120.9989,
+                img: 'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&w=800&q=80',
+                quote: '「蜿蜒石階巷弄間飄散甜甜桂花釀香，洗衫坑水聲輕響，流淌著慢城南庄的日常溫柔。」',
+                quoteEn: '"Sweet osmanthus syrup aroma fills narrow stone alleys, accompanied by soft stream water sounds at the washing pit."',
+                desc: '南庄老街以狹窄古樸的「桂花巷」聞名，入口處保有傳統「水辨洗衫坑」，展現昔日山城居民的生活習慣。老街飄散著手工桂花冰鎮湯圓、黑柿餅與客家丈母娘豆干的誘人香氣。',
+                descEn: 'Nanzhuang Old Street is famous for Osmanthus Alley and its historic outdoor public laundry pit. Visitors savor icy osmanthus tangyuan and savory Hakka braised tofu.',
+                hours: '09:00 - 17:30',
+                hoursEn: '09:00 - 17:30 Daily',
+                address: '苗栗縣南庄鄉文化路 (桂花巷)',
+                addressEn: 'Wenhua Rd. (Osmanthus Alley), Nanzhuang Township, Miaoli County',
+                soundscape: '🌸 桂花釀甜香與洗衫坑流水聲'
+            },
+            {
+                id: 'quanhua_temple',
+                name: '獅頭山勸化堂',
+                nameEn: 'Shitoushan Quanhua Temple',
+                region: 'central',
+                city: '苗栗縣南庄鄉',
+                cityEn: 'Miaoli County (Nanzhuang)',
+                category: 'temple',
+                lat: 24.5986,
+                lng: 121.0118,
+                img: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80',
+                quote: '「嵌入絕壁巨岩的百年仙山佛寺，山霧繚繞間，晨鐘暮鼓淨化了凡塵喧囂。」',
+                quoteEn: '"A centuries-old sanctuary built into mountain cliff faces, where soft morning bells echo through misty ravines."',
+                desc: '建於光緒27年（1901年），勸化堂依山崖巨石而建，殿宇氣勢巍峨，為獅頭山歷史最悠久的寺廟群核心。清晨雲霧自山谷升起，寺宇古色古香的飛檐劃過山嵐，呈現超凡脫俗的佛門靜謐。',
+                descEn: 'Built in 1901 into the natural caves and rock faces of Shitoushan mountain, Quanhua Temple features ornate pavilion roofs surrounded by lush forest and floating valley mists.',
+                hours: '06:30 - 17:00',
+                hoursEn: '06:30 - 17:00 Daily',
+                address: '苗栗縣南庄鄉獅山村242號',
+                addressEn: 'No. 242, Shishan Village, Nanzhuang Township, Miaoli County',
+                soundscape: '🔔 懸崖古剎梵鐘與山谷清風'
+            },
+
+            // Kinmen Historic & Cultural Spots (離島)
+            {
+                id: 'kinmen_deyue',
+                name: '得月樓與水頭聚落',
+                nameEn: 'Deyue Tower & Shuitou Village',
+                region: 'islands',
+                city: '金門縣金城鎮',
+                cityEn: 'Kinmen County (Jincheng)',
+                category: 'retro',
+                lat: 24.4124,
+                lng: 118.3009,
+                img: 'https://images.unsplash.com/photo-1541093418292-7692225a0728?auto=format&fit=crop&w=800&q=80',
+                quote: '「洋樓與閩南紅磚聚落交錯，高聳得月樓見證下南洋僑客的鄉愁與歷史滄桑。」',
+                quoteEn: '"Fujianese red-brick mansions and Western towers reflect the deep heritage of overseas Kinmen emigrants."',
+                desc: '水頭聚落是金門保存最完好的傳統聚落之一，得月樓高11.2公尺，建於1931年，具備防禦槍孔與雕花洋樓牆面。閩南傳統燕尾脊與近百年的僑鄉洋樓在這裡和諧交融，訴說著戰地與下南洋的海島傳奇。',
+                descEn: 'Shuitou Village features ornate Fujianese courtyard houses and Western-style mansions built in 1931. Deyue Tower stands as a historic defensive gun tower witnessing Kinmen maritime history.',
+                hours: '08:30 - 17:00',
+                hoursEn: '08:30 - 17:00 Daily',
+                address: '金門縣金城鎮前水頭45號',
+                addressEn: 'No. 45, Qianshuitou, Jincheng Township, Kinmen County',
+                soundscape: '🔔 海風拂過得月樓槍樓'
+            },
+            {
+                id: 'kinmen_shanhou',
+                name: '金門山后民俗文化村',
+                nameEn: 'Shanhou Folk Culture Village',
+                region: 'islands',
+                city: '金門縣金沙鎮',
+                cityEn: 'Kinmen County (Jinsha)',
+                category: 'retro',
+                lat: 24.4842,
+                lng: 118.4411,
+                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
+                quote: '「十八棟閩南飛檐古厝依山面海，燕尾脊劃過藍天，凝固了百年的精緻聚落美學。」',
+                quoteEn: '"Eighteen traditional Fujianese courtyard houses facing the sea with swallowtail eaves reaching into the blue sky."',
+                desc: '建於清光緒20年（1894年），由旅日僑領王國珍、王敬祥父子籌建。十八棟雙落大厝排列整齊，依山面海，擁看極致精美的交趾陶、石雕與磚雕藝術，是金門最富詩意的大型傳統閩南建築群。',
+                descEn: 'Built in 1894, this cluster of 18 twin-courtyard Fujianese houses overlooks the sea. It showcases pristine swallowtail roof ridges, stone carvings, and traditional Kinmen folk culture.',
+                hours: '08:30 - 17:00',
+                address: '金門縣金沙鎮山后民俗文化村',
+                addressEn: 'Shanhou Folk Culture Village, Jinsha Township, Kinmen County',
+                soundscape: '🪵 閩南古厝燕尾簷下風鈴'
+            },
+            {
+                id: 'kinmen_juguang',
+                name: '莒光樓與英雄島',
+                nameEn: 'Juguang Tower',
+                region: 'islands',
+                city: '金門縣金城鎮',
+                cityEn: 'Kinmen County (Jincheng)',
+                category: 'retro',
+                lat: 24.4228,
+                lng: 118.3129,
+                img: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80',
+                quote: '「仿古宮殿式三層樓閣迎風獨立，登上三樓眺望廈門海域，記錄英雄之島的歲月記憶。」',
+                quoteEn: '"An iconic palace-style three-story tower overlooking the Kinmen strait and preserving island memories."',
+                desc: '建於1952年的莒光樓是金門最具代表性的精神地標，曾躍上中華民國郵票享譽國際。建構仿紫禁城角樓風格，頂樓能遠眺廈門與海峽煙波，館內典藏金門戰地歲月與珍貴歷史文物。',
+                descEn: 'Built in 1952, Juguang Tower is a classic three-story Chinese palace pavilion overlooking the sea between Kinmen and Xiamen, housing military and cultural historic artifacts.',
+                hours: '08:00 - 22:00',
+                address: '金門縣金城鎮賢城路1號',
+                addressEn: 'No. 1, Xiancheng Rd., Jincheng Township, Kinmen County',
+                soundscape: '🌊 迎風眺望海峽與夕陽微風'
+            },
+            {
+                id: 'kinmen_mofan',
+                name: '金門模範街與邱良功母節孝坊',
+                nameEn: 'Kinmen Mofan Street & Stone Arch',
+                region: 'islands',
+                city: '金門縣金城鎮',
+                cityEn: 'Kinmen County (Jincheng)',
+                category: 'street',
+                lat: 24.4326,
+                lng: 118.3178,
+                img: 'https://images.unsplash.com/photo-1571474004502-c1def214ac6d?auto=format&fit=crop&w=800&q=80',
+                quote: '「赤紅磚拱門廊下，燒餅與廣東粥熱氣騰騰，清代國定古蹟石牌坊佇立老街交會點。」',
+                quoteEn: '"Steaming Cantonese porridge and baked sesame cakes under red brick arched arcades by a Qing dynasty stone arch."',
+                desc: '興建於1924年的模範街，具備日本昭和時期紅磚洋樓拱廊風格。街角緊鄰國家一級古蹟「邱良功母節孝坊」（台閩地區最壯麗之石牌坊），周邊更有熱騰騰的廣東粥、高粱酒燒餅與高粱香腸。',
+                descEn: 'Constructed in 1924 with red brick arcades, Mofan Street features vibrant street food like Kinmen Cantonese porridge and sesame cakes, right next to a national historic Qing dynasty stone arch.',
+                hours: '全天開放 (店家 07:00 - 20:00)',
+                hoursEn: 'Open 24 hrs (Shops: 07:00 - 20:00)',
+                address: '金門縣金城鎮模範街與莒光路',
+                addressEn: 'Mofan Street & Juguang Rd., Jincheng Township, Kinmen',
+                soundscape: '🥣 廣東粥沸騰與拱廊腳步聲'
+            },
+            {
+                id: 'kinmen_zhaishan',
+                name: '翟山坑道',
+                nameEn: 'Zhaishan Tunnel',
+                region: 'islands',
+                city: '金門縣金城鎮',
+                cityEn: 'Kinmen County (Jincheng)',
+                category: 'retro',
+                lat: 24.3904,
+                lng: 118.3170,
+                img: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80',
+                quote: '「鬼斧神工的花崗岩地下坑道，倒映著波光粼粼的水面，潮聲迴盪成震撼心靈的坑道音樂會。」',
+                quoteEn: '"Sublime granite underground tunnel carved by hand, where sparkling waters echo natural acoustics."',
+                desc: '耗時五年在純花崗岩地層開鑿而成，呈A字型的地下水道坑道，原用於八二三砲戰期間小型運補登陸艇補給。如今水道清澈平靜，天然的岩壁聲響迴場更成為年年舉辦金門坑道音樂節的夢幻殿堂。',
+                descEn: 'An impressive A-shaped underground granite naval supply canal. The mirror-like waters and incredible natural acoustics inside now host the annual Kinmen Tunnel Music Festival.',
+                hours: '08:30 - 17:00',
+                address: '金門縣金城鎮古崗村翟山坑道',
+                addressEn: 'Zhaishan Tunnel, Gugang Village, Jincheng Township, Kinmen',
+                soundscape: '💧 花崗岩坑道潮汐迴音'
+            },
+
+            // Taiwan Main Island Spots
+            {
+                id: 'longshan',
+                name: '艋舺龍山寺',
+                nameEn: 'Mengjia Longshan Temple',
+                region: 'north',
+                city: '台北市萬華區',
+                cityEn: 'Taipei City (Wanhua)',
+                category: 'temple',
+                lat: 25.03716,
+                lng: 121.49989,
+                img: 'https://images.unsplash.com/photo-1541093418292-7692225a0728?auto=format&fit=crop&w=800&q=80',
+                quote: '「香煙繚繞二百八餘年，將無數生老病死的期盼，化為清晨微光裡的默默合十。」',
+                quoteEn: '"Incense smoke floating for nearly three centuries, holding countless silent prayers in morning light."',
+                desc: '建於清乾隆三年的艋舺龍山寺，是萬華這座老城區的精神心臟。廟內交趾陶與木雕精美，無數虔誠信眾手持線香，煙霧升騰間映照著台灣最溫暖沉靜的信仰力量。',
+                descEn: 'Built in 1738, Longshan Temple is the spiritual heart of Wanhua, Taipei. Its magnificent roof carvings and incense smoke reflect centuries of devotion.',
+                hours: '06:00 - 21:30',
+                address: '台北市萬華區廣州街211號',
+                addressEn: 'No. 211, Guangzhou St., Wanhua District, Taipei City',
+                soundscape: '🔔 晨鐘暮鼓與梵音叩首'
+            },
+            {
+                id: 'dihua',
+                name: '大稻埕迪化街',
+                nameEn: 'Dadaocheng Dihua Street',
+                region: 'north',
+                city: '台北市大同區',
+                cityEn: 'Taipei City (Datong)',
+                category: 'street',
+                lat: 25.05608,
+                lng: 121.51001,
+                img: 'https://images.unsplash.com/photo-1571474004502-c1def214ac6d?auto=format&fit=crop&w=800&q=80',
+                quote: '「中藥與乾貨交織的沉香裡，巴洛克樓間藏著台北最優雅優容的舊時光。」',
+                quoteEn: '"Aromatic Chinese herbs and Baroque facades blend the elegance of old Taipei."',
+                desc: '漫步於迪化街，巴洛克式立面樓房佇立街道兩旁。老中藥行飄散著當歸與人參的甘甘苦苦，與新興的獨立藝廊與手沖咖啡香在此交織出歲月的新舊協奏曲。',
+                descEn: 'Classic Baroque architecture lined with traditional herbal shops, dried seafood markets, and modern artisan coffee roasters.',
+                hours: '全天開放 (店家約 10:00 - 19:00)',
+                hoursEn: 'Open 24 hrs (Shops: 10:00 - 19:00)',
+                address: '台北市大同區迪化街一段',
+                addressEn: 'Sec. 1, Dihua St., Datong District, Taipei City',
+                soundscape: '☕ 老洋樓裡的咖啡與藥材切片聲'
+            },
+            {
+                id: 'ningxia',
+                name: '寧夏觀光夜市',
+                nameEn: 'Ningxia Night Market',
+                region: 'north',
+                city: '台北市大同區',
+                cityEn: 'Taipei City (Datong)',
+                category: 'food',
+                lat: 25.05581,
+                lng: 121.51532,
+                img: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
+                quote: '「滾燙高湯與鐵板滋滋聲，是雨後台北夜幕低垂時，最接地氣的人情安慰。」',
+                quoteEn: '"Sizzling woks and simmering broth comfort soul-seekers under rainy Taipei night skies."',
+                desc: '傳承古早味傳統小吃的代表夜市。千層豬肝、劉芋仔蛋黃芋餅、麻油雞與蚵仔煎，數十載如一日的熱氣蒸騰，滿足了每個渴望深夜美食的心靈。',
+                descEn: 'A quintessential night market renowned for traditional street snacks like taro balls, sesame oil chicken, and oyster omelets.',
+                hours: '17:00 - 01:00',
+                address: '台北市大同區寧夏路',
+                addressEn: 'Ningxia Rd., Datong District, Taipei City',
+                soundscape: '🥢 鐵板煎炒與滾燙高湯煙火氣'
+            },
+            {
+                id: 'lukang_temple',
+                name: '鹿港天后宮與九曲巷',
+                nameEn: 'Lukang Tianhou Temple & Jiupu Alley',
+                region: 'central',
+                city: '彰化縣鹿港鎮',
+                cityEn: 'Changhua County (Lukang)',
+                category: 'temple',
+                lat: 24.05831,
+                lng: 120.43285,
+                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
+                quote: '「九曲巷內避九洋風，紅磚牆角聽曲南管，木雕與香火皆是歲月的刻痕。」',
+                quoteEn: '"Winding brick alleys sheltering from sea winds, where Nanguan music softly echoes."',
+                desc: '彰化鹿港是台灣歷史文化沉澱最深厚的地方之一。古老的木雕石刻、防九洋風的彎曲巷弄、麵線糊與牛舌餅，帶人重返清代繁華港口歲月。',
+                descEn: 'A historical port town famous for its Mazu temple, intricate woodcarvings, zig-zagging wind-break brick alleys, and traditional ox-tongue pastries.',
+                hours: '06:00 - 22:00',
+                address: '彰化縣鹿港鎮中山路430號',
+                addressEn: 'No. 430, Zhongshan Rd., Lukang Township, Changhua County',
+                soundscape: '🪵 樟木雕刻與老巷風吟'
+            },
+            {
+                id: 'beigang',
+                name: '北港朝天宮',
+                nameEn: 'Beigang Chaotian Temple',
+                region: 'central',
+                city: '雲林縣北港鎮',
+                cityEn: 'Yunlin County (Beigang)',
+                category: 'temple',
+                lat: 23.56788,
+                lng: 120.30252,
+                img: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80',
+                quote: '「濃郁麻油香飄滿宮前大街，萬千陣頭與信徒踏出台灣最熱烈虔誠的足跡。」',
+                quoteEn: '"Aroma of freshly pressed sesame oil fills the avenue as pilgrims follow temple processions."',
+                desc: '全台媽祖信仰重鎮，列為國定古蹟。宮前中山路老街飄散著現炸麻油與大餅香，每年媽祖遶境期間萬人空巷，展現台灣民間信仰最震撼澎湃的生命力。',
+                descEn: 'One of Taiwan\'s paramount Mazu temples. The historic street in front overflows with sesame oil shops and traditional bridal cake bakeries.',
+                hours: '04:00 - 00:00',
+                address: '雲林縣北港鎮中山路178號',
+                addressEn: 'No. 178, Zhongshan Rd., Beigang Township, Yunlin County',
+                soundscape: '🥁 鑼鼓陣頭與現壓麻油香'
+            },
+            {
+                id: 'tainan_chikan',
+                name: '臺南赤崁樓與祀典武廟',
+                nameEn: 'Tainan Chihkan Tower & Official Martial Temple',
+                region: 'south',
+                city: '台南市中西區',
+                cityEn: 'Tainan City (West Central)',
+                category: 'temple',
+                lat: 22.9975,
+                lng: 120.2025,
+                img: 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=800&q=80',
+                quote: '「朱紅牆垣外的冬瓜茶香，斑駁磚石間訴說著四百年府城的風起雲湧。」',
+                quoteEn: '"Crimson temple walls infused with winter melon tea aromas tell 400 years of Tainan history."',
+                desc: '建於1653年荷治時期的普羅民遮城。與隔街相對的國家一級古蹟祀典武廟相呼應，朱紅廟牆在港都陽光下格外亮眼，旁有百年義豐冬瓜茶甜甜微香。',
+                descEn: 'Built in 1653 during Dutch rule, Chihkan Tower sits across from the historic Official Martial Temple, famed for vibrant red walls and sweet winter melon tea.',
+                hours: '08:30 - 21:30',
+                address: '台南市中西區民族路二段212號',
+                addressEn: 'No. 212, Sec. 2, Minzu Rd., West Central Dist., Tainan City',
+                soundscape: '🧋 義豐冬瓜茶甜香與老牆磚影'
+            },
+            {
+                id: 'tainan_guohua',
+                name: '臺南國華街與水仙宮市場',
+                nameEn: 'Guohua Street & Shuixian Temple Market',
+                region: 'south',
+                city: '台南市中西區',
+                cityEn: 'Tainan City (West Central)',
+                category: 'food',
+                lat: 22.9961,
+                lng: 120.1983,
+                img: 'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&w=800&q=80',
+                quote: '「清晨一碗鮮甜溫體牛肉湯與富盛號碗粿，是台南人最自豪的高雅早餐生活哲學。」',
+                quoteEn: '"A bowl of fresh beef soup at dawn represents Tainan\'s ultimate culinary lifestyle philosophy."',
+                desc: '美食之都台南的核心味蕾基地。碗粿、小卷米粉、牛肉湯、金得春捲與修安豆花，水仙宮傳統市場的熱絡聲響，構築了台灣最吸引人的飲食文化地圖。',
+                descEn: 'The epicenter of Tainan traditional breakfast delicacies: savory rice cakes, fresh beef soup, squid rice noodles, and handmade tofu pudding.',
+                hours: '07:00 - 18:00',
+                address: '台南市中西區國華街三段',
+                addressEn: 'Sec. 3, Guohua St., West Central Dist., Tainan City',
+                soundscape: '🥩 鮮甜牛肉高湯滾沸聲'
+            },
+            {
+                id: 'hayashi',
+                name: '台南林百貨',
+                nameEn: 'Hayashi Department Store',
+                region: 'south',
+                city: '台南市中西區',
+                cityEn: 'Tainan City (West Central)',
+                category: 'retro',
+                lat: 22.9918,
+                lng: 120.2026,
+                img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+                quote: '「指針式電梯徐徐上升，樓頂神社的神龕依舊守護著昭和摩登風華。」',
+                quoteEn: '"The vintage mechanical elevator rises slowly as rooftop Shinto shrine preserves Showa elegance."',
+                desc: '1932年開幕的全台第二家百貨公司，俗稱「五層樓仔」。建築保留日治風貌，包含全台唯一的頂樓神社與古典圓窗，復古文創與舊時代的光影完美相遇。',
+                descEn: 'Opened in 1932 during the Japanese period, this restored multi-story department store features a unique rooftop Shinto shrine and vintage mechanical elevators.',
+                hours: '11:00 - 21:00',
+                address: '台南市中西區忠義路二段63號',
+                addressEn: 'No. 63, Sec. 2, Zhongyi Rd., West Central Dist., Tainan City',
+                soundscape: '📻 昭和爵士旋律與古典電梯齒輪聲'
+            },
+            {
+                id: 'penghu_central',
+                name: '澎湖中央老街與天后宮',
+                nameEn: 'Penghu Central Street & Tianhou Temple',
+                region: 'islands',
+                city: '澎湖縣馬公市',
+                cityEn: 'Penghu County (Magong)',
+                category: 'retro',
+                lat: 23.5653,
+                lng: 119.5642,
+                img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+                quote: '「咕咾石牆抵禦千濤萬浪，全台最古老的天后宮，守護著這座海之島嶼四百年。」',
+                quoteEn: '"Coral walls resisting ocean waves, protecting Taiwan\'s oldest Mazu temple for 400 years."',
+                desc: '澎湖最早發跡的一條街。中央老街以咾咕石建造，緊鄰建於1604年的開台澎湖天后宮。四眼井與黑糖糕香氣，訴說著討海人對波浪與神明最深沉的敬畏。',
+                descEn: 'Penghu\'s oldest street built with coral stones next to Taiwan\'s oldest Mazu Temple (1604). Smells of brown sugar cake accompany the island sea breeze.',
+                hours: '全天開放',
+                hoursEn: 'Open 24 Hours',
+                address: '澎湖縣馬公市中央街',
+                addressEn: 'Central St., Magong City, Penghu County',
+                soundscape: '🌊 咕咾石巷弄與潮浪拍岸'
+            }
+        ];
+
+        let map;
+        let markers = [];
+        let itineraryPolyline = null;
+        let ambientAudioContext = null;
+        let isAmbientPlaying = false;
+
+        let state = {
+            lang: 'zh', // 'zh' or 'en'
+            region: 'all',
+            category: 'all',
+            searchQuery: '',
+            viewMode: 'map',
+            itinerary: JSON.parse(localStorage.getItem('tw_sensibility_itinerary')) || ['hsinchu_chenghuang', 'sanyi_longteng', 'tainan_chikan']
+        };
+
+        const categoryMeta = {
+            temple: { icon: 'fa-gopuram', bg: 'bg-terracotta-500', nameKey: 'legendTemple' },
+            food: { icon: 'fa-bowl-food', bg: 'bg-amberwood-500', nameKey: 'legendFood' },
+            street: { icon: 'fa-archway', bg: 'bg-vintageteal-500', nameKey: 'legendStreet' },
+            retro: { icon: 'fa-radio', bg: 'bg-purple-600', nameKey: 'legendRetro' }
+        };
+
+        const regionBounds = {
+            all: [23.8, 120.9, 7],
+            north: [24.8, 121.1, 9],
+            central: [24.2, 120.7, 9],
+            south: [22.8, 120.2, 9],
+            east: [24.2, 121.5, 8],
+            islands: [24.0, 118.8, 9]
+        };
+
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView([23.8, 120.9], 7);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 18,
+                attribution: '&copy; OpenStreetMap & Taiwan Sensibility'
+            }).addTo(map);
+
+            L.control.zoom({ position: 'topright' }).addTo(map);
+            renderMarkers();
+        }
+
+        function renderMarkers() {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            const filtered = getFilteredSpots();
+
+            filtered.forEach(spot => {
+                const meta = categoryMeta[spot.category] || categoryMeta.temple;
+                const spotName = state.lang === 'en' ? spot.nameEn : spot.name;
+                const spotCity = state.lang === 'en' ? spot.cityEn : spot.city;
+                const spotQuote = state.lang === 'en' ? spot.quoteEn : spot.quote;
+                const categoryName = i18n[state.lang][meta.nameKey];
+
+                const iconHtml = `
+                    <div class="retro-pin ${meta.bg}">
+                        <i class="fa-solid ${meta.icon} text-sm"></i>
+                    </div>
+                `;
+
+                const customIcon = L.divIcon({
+                    html: iconHtml,
+                    className: 'custom-pin-container',
+                    iconSize: [38, 38],
+                    iconAnchor: [19, 19],
+                    popupAnchor: [0, -18]
+                });
+
+                const marker = L.marker([spot.lat, spot.lng], { icon: customIcon }).addTo(map);
+
+                const popupContent = `
+                    <div class="rounded-2xl overflow-hidden bg-stone-50 dark:bg-stone-800 text-stone-800 dark:text-stone-100 shadow-xl border border-stone-200/50">
+                        <img src="${spot.img}" class="w-full h-28 object-cover">
+                        <div class="p-3.5 space-y-2">
+                            <div class="text-[10px] font-semibold text-terracotta-500 flex items-center justify-between">
+                                <span>${spotCity}</span>
+                                <span>${categoryName}</span>
+                            </div>
+                            <h4 class="font-bold font-serif-tc text-sm text-stone-900 dark:text-stone-100">${spotName}</h4>
+                            <p class="text-[11px] text-stone-500 dark:text-stone-300 font-serif-tc italic line-clamp-2">${spotQuote}</p>
+                            <button onclick="openSpotModal('${spot.id}')" class="w-full py-1.5 mt-1 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1 shadow-sm">
+                                ${i18n[state.lang].exploreStory} <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+                markers.push(marker);
+            });
+
+            updateItineraryPolyline();
+        }
+
+        function getFilteredSpots() {
+            return spotsData.filter(spot => {
+                const matchRegion = state.region === 'all' || spot.region === state.region;
+                const matchCategory = state.category === 'all' || spot.category === state.category;
+                const q = state.searchQuery.toLowerCase().trim();
+                
+                const name = (spot.name + ' ' + (spot.nameEn || '')).toLowerCase();
+                const city = (spot.city + ' ' + (spot.cityEn || '')).toLowerCase();
+                const desc = (spot.desc + ' ' + (spot.descEn || '')).toLowerCase();
+
+                const matchSearch = !q || name.includes(q) || city.includes(q) || desc.includes(q);
+                return matchRegion && matchCategory && matchSearch;
+            });
+        }
+
+        function renderGrid() {
+            const container = document.getElementById('spotsGrid');
+            const filtered = getFilteredSpots();
+            document.getElementById('spotCount').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-stone-400 space-y-2">
+                        <i class="fa-solid fa-torii-gate text-4xl text-stone-300"></i>
+                        <p class="text-sm font-serif-tc">${i18n[state.lang].emptySpots}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(spot => {
+                const isInItinerary = state.itinerary.includes(spot.id);
+                const meta = categoryMeta[spot.category] || categoryMeta.temple;
+                const spotName = state.lang === 'en' ? spot.nameEn : spot.name;
+                const spotCity = state.lang === 'en' ? spot.cityEn : spot.city;
+                const spotQuote = state.lang === 'en' ? spot.quoteEn : spot.quote;
+                const categoryName = i18n[state.lang][meta.nameKey];
+
+                return `
+                    <div class="bg-stone-50 dark:bg-stone-800/90 rounded-2xl overflow-hidden border border-stone-200/70 dark:border-stone-700/60 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group">
+                        <div class="relative h-44 overflow-hidden">
+                            <img src="${spot.img}" alt="${spotName}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                            <div class="absolute top-3 left-3 flex gap-1.5">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold text-white ${meta.bg} backdrop-blur-md shadow-sm">
+                                    <i class="fa-solid ${meta.icon} mr-1"></i>${categoryName}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+                            <div class="space-y-2">
+                                <div class="text-[11px] text-stone-400 flex items-center justify-between">
+                                    <span><i class="fa-solid fa-location-dot mr-1"></i>${spotCity}</span>
+                                    <span class="text-amberwood-500 font-medium text-[10px]"><i class="fa-solid fa-headphones mr-1"></i>${spot.soundscape.split(' ')[0]}</span>
+                                </div>
+                                <h3 class="font-bold font-serif-tc text-base text-stone-800 dark:text-stone-100">${spotName}</h3>
+                                <p class="text-xs text-stone-600 dark:text-stone-300 font-serif-tc italic bg-stone-100 dark:bg-stone-700/50 p-2.5 rounded-xl border-l-2 border-terracotta-500 line-clamp-2">
+                                    ${spotQuote}
+                                </p>
+                            </div>
+
+                            <div class="flex items-center gap-2 pt-2 border-t border-stone-200/50 dark:border-stone-700/50">
+                                <button onclick="openSpotModal('${spot.id}')" class="flex-1 py-1.5 px-3 bg-stone-200/70 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 rounded-xl text-xs font-medium transition-all">
+                                    ${i18n[state.lang].readStory}
+                                </button>
+                                <button onclick="toggleItinerary('${spot.id}')" class="py-1.5 px-3 ${isInItinerary ? 'bg-amberwood-500 text-white' : 'bg-terracotta-500 hover:bg-terracotta-600 text-white'} rounded-xl text-xs font-medium transition-all flex items-center gap-1 shadow-sm">
+                                    <i class="fa-solid ${isInItinerary ? 'fa-check' : 'fa-bookmark'}"></i> ${isInItinerary ? i18n[state.lang].collected : i18n[state.lang].collect}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateItineraryDrawer() {
+            const listEl = document.getElementById('itineraryList');
+            document.getElementById('itineraryBadge').textContent = state.itinerary.length;
+            document.getElementById('itineraryTotal').textContent = state.itinerary.length;
+
+            if (state.itinerary.length === 0) {
+                listEl.innerHTML = `
+                    <div class="h-64 flex flex-col items-center justify-center text-center text-stone-400 p-4 space-y-2">
+                        <i class="fa-solid fa-map text-3xl text-stone-300"></i>
+                        <p class="text-xs font-serif-tc">${i18n[state.lang].emptyDrawer}</p>
+                    </div>
+                `;
+                updateItineraryPolyline();
+                return;
+            }
+
+            const itinerarySpots = state.itinerary.map(id => spotsData.find(s => s.id === id)).filter(Boolean);
+
+            listEl.innerHTML = itinerarySpots.map((spot, index) => {
+                const spotName = state.lang === 'en' ? spot.nameEn : spot.name;
+                const spotCity = state.lang === 'en' ? spot.cityEn : spot.city;
+
+                return `
+                    <div class="bg-stone-100 dark:bg-stone-700/50 rounded-xl p-3 border border-stone-200/60 dark:border-stone-600/60 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-terracotta-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                                ${index + 1}
+                            </span>
+                            <div>
+                                <h4 class="font-bold font-serif-tc text-xs text-stone-800 dark:text-stone-100">${spotName}</h4>
+                                <p class="text-[10px] text-stone-400">${spotCity}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="flyToSpot('${spot.id}')" title="Locate" class="p-1.5 text-stone-500 hover:text-terracotta-500 hover:bg-stone-200 dark:hover:bg-stone-600 rounded-lg transition-colors">
+                                <i class="fa-solid fa-crosshairs text-xs"></i>
+                            </button>
+                            <button onclick="toggleItinerary('${spot.id}')" title="Remove" class="p-1.5 text-stone-400 hover:text-rose-500 hover:bg-stone-200 dark:hover:bg-stone-600 rounded-lg transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateItineraryPolyline();
+        }
+
+        function toggleItinerary(spotId) {
+            const idx = state.itinerary.indexOf(spotId);
+            if (idx > -1) {
+                state.itinerary.splice(idx, 1);
+                showToast(i18n[state.lang].toastRemoved);
+            } else {
+                state.itinerary.push(spotId);
+                showToast(i18n[state.lang].toastAdded);
+            }
+            localStorage.setItem('tw_sensibility_itinerary', JSON.stringify(state.itinerary));
+            updateItineraryDrawer();
+            renderGrid();
+        }
+
+        function flyToSpot(spotId) {
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+            
+            const mapContainer = document.getElementById('mapContainer');
+            const gridContainer = document.getElementById('gridContainer');
+            if (mapContainer.classList.contains('hidden')) {
+                mapContainer.classList.remove('hidden');
+                gridContainer.classList.add('hidden');
+                document.getElementById('mapViewBtn').className = "view-btn px-3 py-1 rounded-lg text-xs font-medium bg-white dark:bg-stone-600 text-terracotta-600 dark:text-terracotta-400 shadow-sm transition-all flex items-center gap-1";
+                document.getElementById('gridViewBtn').className = "view-btn px-3 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 transition-all flex items-center gap-1";
+            }
+
+            map.flyTo([spot.lat, spot.lng], 14, { duration: 1.5 });
+            
+            const spotMarker = markers.find(m => {
+                const latLng = m.getLatLng();
+                return Math.abs(latLng.lat - spot.lat) < 0.0001 && Math.abs(latLng.lng - spot.lng) < 0.0001;
+            });
+            if (spotMarker) {
+                setTimeout(() => spotMarker.openPopup(), 1200);
+            }
+        }
+
+        function updateItineraryPolyline() {
+            if (itineraryPolyline) {
+                map.removeLayer(itineraryPolyline);
+                itineraryPolyline = null;
+            }
+
+            const showRoute = document.getElementById('showRouteToggle')?.checked ?? true;
+            if (!showRoute || state.itinerary.length < 2) return;
+
+            const latLngs = state.itinerary
+                .map(id => spotsData.find(s => s.id === id))
+                .filter(Boolean)
+                .map(s => [s.lat, s.lng]);
+
+            if (latLngs.length >= 2) {
+                itineraryPolyline = L.polyline(latLngs, {
+                    color: '#c2593f',
+                    weight: 3,
+                    opacity: 0.8,
+                    dashArray: '6, 8',
+                    lineCap: 'round'
+                }).addTo(map);
+            }
+        }
+
+        function clearItinerary() {
+            if (state.itinerary.length === 0) return;
+            state.itinerary = [];
+            localStorage.setItem('tw_sensibility_itinerary', JSON.stringify(state.itinerary));
+            updateItineraryDrawer();
+            renderGrid();
+            showToast(i18n[state.lang].toastCleared);
+        }
+
+        function exportItinerary() {
+            if (state.itinerary.length === 0) return;
+            const spots = state.itinerary.map(id => spotsData.find(s => s.id === id)).filter(Boolean);
+            let text = state.lang === 'en' ? "🗺️ 【My Taiwan Wanderlust Itinerary】\n" : "🗺️【我的台灣感性漫遊路線】\n";
+            
+            spots.forEach((s, i) => {
+                const name = state.lang === 'en' ? s.nameEn : s.name;
+                const city = state.lang === 'en' ? s.cityEn : s.city;
+                const quote = state.lang === 'en' ? s.quoteEn : s.quote;
+                text += `${i + 1}. ${name} (${city}) - ${quote}\n`;
+            });
+            
+            text += state.lang === 'en' ? "\nExperience Taiwan's deep cultural heritage and human warmth." : "\n邀請你一同感受臺灣最深沉溫暖的人間煙火氣。";
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(i18n[state.lang].toastCopied);
+            } catch (err) {}
+            document.body.removeChild(textarea);
+        }
+
+        let currentModalSpotId = null;
+
+        function openSpotModal(spotId) {
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+            currentModalSpotId = spotId;
+
+            const meta = categoryMeta[spot.category] || categoryMeta.temple;
+            const spotName = state.lang === 'en' ? spot.nameEn : spot.name;
+            const spotCity = state.lang === 'en' ? spot.cityEn : spot.city;
+            const spotQuote = state.lang === 'en' ? spot.quoteEn : spot.quote;
+            const spotDesc = state.lang === 'en' ? spot.descEn : spot.desc;
+            const spotHours = state.lang === 'en' ? (spot.hoursEn || spot.hours) : spot.hours;
+            const spotAddress = state.lang === 'en' ? spot.addressEn : spot.address;
+            const categoryName = i18n[state.lang][meta.nameKey];
+
+            document.getElementById('modalImg').src = spot.img;
+            document.getElementById('modalTitle').textContent = spotName;
+            document.getElementById('modalCategoryBadge').textContent = categoryName;
+            document.getElementById('modalCategoryBadge').className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white ${meta.bg}`;
+            document.getElementById('modalRegionBadge').textContent = spotCity;
+            document.getElementById('modalSoundscapeText').textContent = spot.soundscape;
+            document.getElementById('modalQuote').textContent = spotQuote;
+            document.getElementById('modalDescription').textContent = spotDesc;
+            document.getElementById('modalHours').textContent = spotHours;
+            document.getElementById('modalAddress').textContent = spotAddress;
+            document.getElementById('modalNavBtn').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spotName + ' ' + spotAddress)}`;
+
+            updateModalItineraryBtn();
+
+            const modal = document.getElementById('detailModal');
+            const content = document.getElementById('modalContent');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+        }
+
+        function updateModalItineraryBtn() {
+            const modalBtn = document.getElementById('modalItineraryBtn');
+            const textSpan = document.getElementById('modalItineraryText');
+            if (!currentModalSpotId || !modalBtn) return;
+            
+            const isInItinerary = state.itinerary.includes(currentModalSpotId);
+            textSpan.textContent = isInItinerary ? i18n[state.lang].modalCollectedBtn : i18n[state.lang].modalCollectBtn;
+            
+            modalBtn.className = isInItinerary ? 
+                `flex-1 py-2.5 px-4 rounded-xl bg-amberwood-500 hover:bg-amberwood-600 text-white text-xs sm:text-sm font-medium transition-all shadow-md flex items-center justify-center gap-1.5` : 
+                `flex-1 py-2.5 px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs sm:text-sm font-medium transition-all shadow-md shadow-terracotta-500/20 flex items-center justify-center gap-1.5`;
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('detailModal');
+            const content = document.getElementById('modalContent');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            currentModalSpotId = null;
+        }
+
+        let fortuneSpot = null;
+
+        function drawFortune() {
+            const randomSpot = spotsData[Math.floor(Math.random() * spotsData.length)];
+            fortuneSpot = randomSpot;
+            
+            document.getElementById('fortuneSpotTitle').textContent = state.lang === 'en' ? randomSpot.nameEn : randomSpot.name;
+            document.getElementById('fortuneQuote').textContent = state.lang === 'en' ? randomSpot.quoteEn : randomSpot.quote;
+
+            const modal = document.getElementById('fortuneModal');
+            const content = document.getElementById('fortuneContent');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+        }
+
+        function closeFortuneModal() {
+            const modal = document.getElementById('fortuneModal');
+            const content = document.getElementById('fortuneContent');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+        }
+
+        let ambientGainNode = null;
+        let activeNoiseSource = null;
+        let ambientSoundType = 'bell';
+        let ambientVolume = 0.5;
+        let bellTimer = null;
+
+        function initAudioContext() {
+            if (!ambientAudioContext) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                ambientAudioContext = new AudioContextClass();
+            }
+            if (!ambientGainNode) {
+                ambientGainNode = ambientAudioContext.createGain();
+                ambientGainNode.gain.setValueAtTime(ambientVolume, ambientAudioContext.currentTime);
+                ambientGainNode.connect(ambientAudioContext.destination);
+            }
+        }
+
+        async function toggleAmbientAudio() {
+            initAudioContext();
+            if (ambientAudioContext.state === 'suspended') {
+                await ambientAudioContext.resume();
+            }
+
+            if (isAmbientPlaying) {
+                stopAmbientSound();
+            } else {
+                startAmbientSound();
+            }
+        }
+
+        function startAmbientSound() {
+            initAudioContext();
+            if (ambientAudioContext.state === 'suspended') {
+                ambientAudioContext.resume();
+            }
+
+            isAmbientPlaying = true;
+            document.getElementById('ambientIcon').className = "fa-solid fa-volume-high text-terracotta-500 ambient-pulse";
+            document.getElementById('ambientLabel').textContent = i18n[state.lang].ambientLabel + " (Play)";
+            document.getElementById('audioPlayIcon').className = "fa-solid fa-pause";
+            document.getElementById('audioPlayText').textContent = i18n[state.lang].audioPlayPause;
+            
+            playCurrentSoundscape();
+            showToast(i18n[state.lang].toastAudioOn);
+        }
+
+        function stopAmbientSound() {
+            isAmbientPlaying = false;
+            if (bellTimer) {
+                clearTimeout(bellTimer);
+                bellTimer = null;
+            }
+            if (activeNoiseSource) {
+                try { activeNoiseSource.stop(); } catch(e){}
+                activeNoiseSource = null;
+            }
+            document.getElementById('ambientIcon').className = "fa-solid fa-volume-xmark text-stone-400";
+            document.getElementById('ambientLabel').textContent = i18n[state.lang].ambientLabel;
+            document.getElementById('audioPlayIcon').className = "fa-solid fa-play";
+            document.getElementById('audioPlayText').textContent = i18n[state.lang].audioPlayStart;
+            showToast(i18n[state.lang].toastAudioOff);
+        }
+
+        function playCurrentSoundscape() {
+            if (!isAmbientPlaying || !ambientAudioContext) return;
+
+            if (activeNoiseSource) {
+                try { activeNoiseSource.stop(); } catch(e){}
+                activeNoiseSource = null;
+            }
+            if (bellTimer) {
+                clearTimeout(bellTimer);
+                bellTimer = null;
+            }
+
+            if (ambientSoundType === 'bell') {
+                playRichTempleBell();
+                bellTimer = setTimeout(() => {
+                    if (isAmbientPlaying && ambientSoundType === 'bell') {
+                        playCurrentSoundscape();
+                    }
+                }, 6000);
+            } else if (ambientSoundType === 'rain') {
+                playContinuousRainNoise();
+            } else if (ambientSoundType === 'wind') {
+                playContinuousWindNoise();
+            }
+        }
+
+        function playRichTempleBell() {
+            initAudioContext();
+            if (ambientAudioContext.state === 'suspended') {
+                ambientAudioContext.resume();
+            }
+
+            const now = ambientAudioContext.currentTime;
+            const bellFreqs = [216, 594, 1160, 1820];
+            const bellGains = [0.6, 0.35, 0.2, 0.1];
+            const decays = [6.0, 4.5, 3.0, 1.8];
+
+            bellFreqs.forEach((freq, idx) => {
+                const osc = ambientAudioContext.createOscillator();
+                const gain = ambientAudioContext.createGain();
+
+                osc.type = (idx === 0) ? 'sine' : 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(bellGains[idx] * ambientVolume, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.00001, now + decays[idx]);
+
+                osc.connect(gain);
+                gain.connect(ambientAudioContext.destination);
+
+                osc.start(now);
+                osc.stop(now + decays[idx] + 0.1);
+            });
+        }
+
+        function playContinuousRainNoise() {
+            const bufferSize = ambientAudioContext.sampleRate * 2;
+            const buffer = ambientAudioContext.createBuffer(1, bufferSize, ambientAudioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = ambientAudioContext.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+
+            const filter = ambientAudioContext.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(750, ambientAudioContext.currentTime);
+
+            const noiseGain = ambientAudioContext.createGain();
+            noiseGain.gain.setValueAtTime(0.25 * ambientVolume, ambientAudioContext.currentTime);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(ambientAudioContext.destination);
+
+            noise.start();
+            activeNoiseSource = noise;
+        }
+
+        function playContinuousWindNoise() {
+            const bufferSize = ambientAudioContext.sampleRate * 2;
+            const buffer = ambientAudioContext.createBuffer(1, bufferSize, ambientAudioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = ambientAudioContext.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+
+            const filter = ambientAudioContext.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(320, ambientAudioContext.currentTime);
+            filter.Q.setValueAtTime(2.5, ambientAudioContext.currentTime);
+
+            const noiseGain = ambientAudioContext.createGain();
+            noiseGain.gain.setValueAtTime(0.35 * ambientVolume, ambientAudioContext.currentTime);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(ambientAudioContext.destination);
+
+            noise.start();
+            activeNoiseSource = noise;
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        function switchLanguage(lang) {
+            state.lang = lang;
+            document.getElementById('langLabel').textContent = lang === 'zh' ? 'EN' : '中文';
+            
+            // Translate all static elements
+            const dict = i18n[lang];
+            for (const key in dict) {
+                const el = document.getElementById(`i18n-${key}`);
+                if (el) {
+                    el.textContent = dict[key];
+                }
+            }
+
+            // Update inputs
+            document.getElementById('searchInput').placeholder = dict.searchPlaceholder;
+            document.getElementById('mobileSearchInput').placeholder = dict.searchPlaceholder;
+
+            renderMarkers();
+            renderGrid();
+            updateItineraryDrawer();
+            if (currentModalSpotId) openSpotModal(currentModalSpotId);
+        }
+
+        function resetFilters() {
+            state.region = 'all';
+            state.category = 'all';
+            state.searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            document.getElementById('mobileSearchInput').value = '';
+            document.getElementById('categorySelect').value = 'all';
+            
+            document.querySelectorAll('.region-btn').forEach(b => {
+                b.classList.remove('bg-terracotta-500', 'text-white');
+                b.classList.add('bg-stone-200/80', 'dark:bg-stone-700', 'text-stone-600', 'dark:text-stone-300');
+            });
+            document.querySelector('.region-btn[data-region="all"]').classList.add('bg-terracotta-500', 'text-white');
+
+            map.flyTo([23.8, 120.9], 7);
+            renderMarkers();
+            renderGrid();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            renderGrid();
+            updateItineraryDrawer();
+
+            // Language Switcher Button
+            document.getElementById('langToggleBtn').addEventListener('click', () => {
+                const nextLang = state.lang === 'zh' ? 'en' : 'zh';
+                switchLanguage(nextLang);
+            });
+
+            // Region Filter
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.region-btn').forEach(b => {
+                        b.classList.remove('bg-terracotta-500', 'text-white');
+                        b.classList.add('bg-stone-200/80', 'dark:bg-stone-700', 'text-stone-600', 'dark:text-stone-300');
+                    });
+                    e.currentTarget.classList.remove('bg-stone-200/80', 'dark:bg-stone-700', 'text-stone-600', 'dark:text-stone-300');
+                    e.currentTarget.classList.add('bg-terracotta-500', 'text-white');
+
+                    state.region = e.currentTarget.getAttribute('data-region');
+                    if (regionBounds[state.region]) {
+                        const [lat, lng, zoom] = regionBounds[state.region];
+                        map.flyTo([lat, lng], zoom, { duration: 1.2 });
+                    }
+                    renderMarkers();
+                    renderGrid();
+                });
+            });
+
+            // Category Filter
+            document.getElementById('categorySelect').addEventListener('change', (e) => {
+                state.category = e.target.value;
+                renderMarkers();
+                renderGrid();
+            });
+
+            // Search Inputs
+            const handleSearch = (e) => {
+                state.searchQuery = e.target.value;
+                renderMarkers();
+                renderGrid();
+            };
+            document.getElementById('searchInput').addEventListener('input', handleSearch);
+            document.getElementById('mobileSearchInput').addEventListener('input', handleSearch);
+
+            // View Mode Toggles
+            const mapViewBtn = document.getElementById('mapViewBtn');
+            const gridViewBtn = document.getElementById('gridViewBtn');
+            const mapContainer = document.getElementById('mapContainer');
+            const gridContainer = document.getElementById('gridContainer');
+
+            mapViewBtn.addEventListener('click', () => {
+                mapContainer.classList.remove('hidden');
+                gridContainer.classList.add('hidden');
+                mapViewBtn.className = "view-btn px-3 py-1 rounded-lg text-xs font-medium bg-white dark:bg-stone-600 text-terracotta-600 dark:text-terracotta-400 shadow-sm transition-all flex items-center gap-1";
+                gridViewBtn.className = "view-btn px-3 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 transition-all flex items-center gap-1";
+            });
+
+            gridViewBtn.addEventListener('click', () => {
+                gridContainer.classList.remove('hidden');
+                mapContainer.classList.add('hidden');
+                gridViewBtn.className = "view-btn px-3 py-1 rounded-lg text-xs font-medium bg-white dark:bg-stone-600 text-terracotta-600 dark:text-terracotta-400 shadow-sm transition-all flex items-center gap-1";
+                mapViewBtn.className = "view-btn px-3 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 transition-all flex items-center gap-1";
+            });
+
+            // Audio Controls
+            const ambientSoundBtn = document.getElementById('ambientSoundBtn');
+            const audioMenu = document.getElementById('audioMenu');
+            const closeAudioMenuBtn = document.getElementById('closeAudioMenuBtn');
+            const testChimeBtn = document.getElementById('testChimeBtn');
+            const toggleAudioPlayBtn = document.getElementById('toggleAudioPlayBtn');
+            const volumeSlider = document.getElementById('volumeSlider');
+            const volumeValText = document.getElementById('volumeValText');
+
+            ambientSoundBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                audioMenu.classList.toggle('hidden');
+            });
+
+            closeAudioMenuBtn.addEventListener('click', () => {
+                audioMenu.classList.add('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!audioMenu.contains(e.target) && !ambientSoundBtn.contains(e.target)) {
+                    audioMenu.classList.add('hidden');
+                }
+            });
+
+            document.querySelectorAll('.sound-mode-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const target = e.currentTarget;
+                    document.querySelectorAll('.sound-mode-btn').forEach(b => {
+                        b.className = "sound-mode-btn py-1.5 text-[11px] font-medium rounded-lg bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 flex flex-col items-center gap-0.5";
+                    });
+                    target.className = "sound-mode-btn py-1.5 text-[11px] font-medium rounded-lg bg-terracotta-500 text-white flex flex-col items-center gap-0.5";
+
+                    ambientSoundType = target.getAttribute('data-sound');
+                    if (isAmbientPlaying) {
+                        playCurrentSoundscape();
+                    }
+                });
+            });
+
+            volumeSlider.addEventListener('input', (e) => {
+                ambientVolume = parseFloat(e.target.value) / 100;
+                volumeValText.textContent = `${e.target.value}%`;
+                if (ambientGainNode) {
+                    ambientGainNode.gain.setValueAtTime(ambientVolume, ambientAudioContext ? ambientAudioContext.currentTime : 0);
+                }
+            });
+
+            testChimeBtn.addEventListener('click', () => {
+                playRichTempleBell();
+            });
+
+            toggleAudioPlayBtn.addEventListener('click', () => {
+                toggleAmbientAudio();
+            });
+
+            // Itinerary Drawer
+            const itineraryDrawer = document.getElementById('itineraryDrawer');
+            document.getElementById('itineraryBtn').addEventListener('click', () => {
+                itineraryDrawer.classList.remove('translate-x-full');
+            });
+            document.getElementById('closeItineraryBtn').addEventListener('click', () => {
+                itineraryDrawer.classList.add('translate-x-full');
+            });
+            document.getElementById('showRouteToggle').addEventListener('change', () => {
+                updateItineraryPolyline();
+            });
+            document.getElementById('clearItineraryBtn').addEventListener('click', clearItinerary);
+            document.getElementById('exportItineraryBtn').addEventListener('click', exportItinerary);
+
+            // Modal Handlers
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+            document.getElementById('detailModal').addEventListener('click', (e) => {
+                if (e.target.id === 'detailModal') closeModal();
+            });
+            document.getElementById('modalItineraryBtn').addEventListener('click', () => {
+                if (currentModalSpotId) {
+                    toggleItinerary(currentModalSpotId);
+                    updateModalItineraryBtn();
+                }
+            });
+
+            // Fortune Drawer Handlers
+            document.getElementById('drawBtn').addEventListener('click', drawFortune);
+            document.getElementById('closeFortuneBtn').addEventListener('click', closeFortuneModal);
+            document.getElementById('goFortuneSpotBtn').addEventListener('click', () => {
+                closeFortuneModal();
+                if (fortuneSpot) {
+                    flyToSpot(fortuneSpot.id);
+                }
+            });
+
+            // Theme Toggle
+            document.getElementById('themeToggle').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+        });
+    </script>
+</body>
+</html>
